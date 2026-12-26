@@ -1,0 +1,76 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Mahamaya Gallery cloud face indexing queue and Lambda worker.
+
+Parameters:
+  SupabaseUrl:
+    Type: String
+    Description: Supabase project URL.
+  SupabaseServiceRoleKey:
+    Type: String
+    NoEcho: true
+    Description: Supabase service role key. Never expose this in the browser.
+
+Globals:
+  Function:
+    Runtime: nodejs22.x
+    Architectures: [x86_64]
+    MemorySize: 2048
+    Timeout: 120
+    Environment:
+      Variables:
+        SUPABASE_URL: !Ref SupabaseUrl
+        SUPABASE_SERVICE_ROLE_KEY: !Ref SupabaseServiceRoleKey
+        AWS_REKOGNITION_REGION: !Ref AWS::Region
+
+Resources:
+  FaceIndexDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
+
+  FaceIndexQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 780
+      MessageRetentionPeriod: 1209600
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt FaceIndexDeadLetterQueue.Arn
+        maxReceiveCount: 4
+
+  FaceIndexWorker:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: index.handler
+      Description: Index one event photo in its event-scoped Amazon Rekognition collection.
+      Policies:
+        - SQSPollerPolicy:
+            QueueName: !GetAtt FaceIndexQueue.QueueName
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - rekognition:CreateCollection
+                - rekognition:DescribeCollection
+                - rekognition:IndexFaces
+                - rekognition:DeleteFaces
+              Resource: '*'
+      Events:
+        FaceIndexQueueEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt FaceIndexQueue.Arn
+            BatchSize: 1
+            FunctionResponseTypes: [ReportBatchItemFailures]
+            ScalingConfig:
+              MaximumConcurrency: 5
+
+Outputs:
+  FaceIndexQueueUrl:
+    Description: Set this as AWS_FACE_INDEX_QUEUE_URL in the Mahamaya Gallery web app.
+    Value: !Ref FaceIndexQueue
+  FaceIndexQueueArn:
+    Value: !GetAtt FaceIndexQueue.Arn
+  FaceIndexDeadLetterQueueUrl:
+    Value: !Ref FaceIndexDeadLetterQueue

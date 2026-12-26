@@ -1,0 +1,24 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "MahamayaGalleryRekognitionFaceSearchAndEventCleanup",
+      "Effect": "Allow",
+      "Action": [
+        "rekognition:CreateCollection",
+        "rekognition:DescribeCollection",
+        "rekognition:SearchFacesByImage",
+        "rekognition:IndexFaces",
+        "rekognition:DeleteFaces",
+        "rekognition:DeleteCollection"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "MahamayaGalleryQueueFaceIndexJobs",
+      "Effect": "Allow",
+      "Action": ["sqs:SendMessage", "sqs:SendMessageBatch"],
+      "Resource": "REPLACE_WITH_FACE_INDEX_QUEUE_ARN"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { requireOwner } from "@/lib/auth";
+import { formatDate, formatINR } from "@/lib/format";
+import { PrintButton } from "@/components/print-button";
+export default async function InvoiceDetailPage({params}:{params:Promise<{id:string}>}){
+ const {id}=await params;const {supabase}=await requireOwner();
+ const {data:invoice}=await supabase.from("invoices").select("*,client:clients(full_name,email,phone),items:invoice_items(description,quantity,unit_price,amount)").eq("id",id).maybeSingle();if(!invoice)notFound();
+ const client=Array.isArray(invoice.client)?invoice.client[0]:invoice.client;
+ return <main className="studio-main"><header className="studio-top no-print"><div><p className="eyebrow">BILLING</p><h1>Invoice {invoice.invoice_no}</h1><Link className="text-link" href="/studio/invoices"><ArrowLeft size={14}/> Back to invoices</Link></div><PrintButton/></header><article className="invoice-paper"><div className="invoice-brand"><div><p className="eyebrow">MAHAMAYA GALLERY</p><h2>INVOICE</h2></div><strong>{invoice.invoice_no}</strong></div><div className="invoice-parties"><div><span>BILLED TO</span><h3>{client?.full_name||"Client"}</h3><p>{client?.email||""}<br/>{client?.phone||""}</p></div><div><span>ISSUED</span><p>{formatDate(invoice.issue_date)}</p><span>DUE</span><p>{formatDate(invoice.due_date)}</p><span>STATUS</span><p className={`status ${invoice.status}`}>{invoice.status}</p></div></div><table className="invoice-table"><thead><tr><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>{(invoice.items??[]).map((item:{description:string;quantity:number;unit_price:number;amount:number},i:number)=><tr key={i}><td>{item.description}</td><td>{item.quantity}</td><td>{formatINR(item.unit_price)}</td><td>{formatINR(item.amount)}</td></tr>)}</tbody></table><div className="invoice-total"><p>Subtotal <strong>{formatINR(invoice.subtotal)}</strong></p><p>Tax <strong>{formatINR(invoice.tax)}</strong></p><p className="grand-total">Total <strong>{formatINR(invoice.total)}</strong></p></div>{invoice.notes&&<p className="invoice-notes"><b>Notes</b><br/>{invoice.notes}</p>}{invoice.payment_url&&<p className="invoice-payment">Payment link: <a href={invoice.payment_url}>{invoice.payment_url}</a></p>}<div className="invoice-thanks">Thank you for choosing Mahamaya Gallery.</div></article></main>;
+}

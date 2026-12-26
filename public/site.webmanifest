@@ -1,0 +1,8 @@
+{
+  "name": "Mahamaya Gallery",
+  "short_name": "Mahamaya",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8f5f0",
+  "theme_color": "#2a2021"
+}

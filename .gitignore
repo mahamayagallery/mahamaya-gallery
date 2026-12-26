@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+coverage
+.env
+.env.*
+!.env.example
+!.env.local.example
+!.env.staging.example
+!.env.production.example
+.DS_Store
+*.log

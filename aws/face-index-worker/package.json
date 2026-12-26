@@ -1,0 +1,12 @@
+{
+  "name": "mahamaya-face-index-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "dependencies": {
+    "@aws-sdk/client-rekognition": "^3.900.0",
+    "@supabase/supabase-js": "^2.110.5",
+    "sharp": "^0.34.5"
+  }
+}
