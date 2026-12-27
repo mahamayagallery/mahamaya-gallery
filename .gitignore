@@ -10,3 +10,5 @@ coverage
 !.env.production.example
 .DS_Store
 *.log
+.vercel
+.env*

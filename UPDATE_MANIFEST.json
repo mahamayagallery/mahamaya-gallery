@@ -1,0 +1,25 @@
+{
+  "project": "Mahamaya Gallery",
+  "bundle_type": "overlay source update",
+  "version": "0.1.0",
+  "paths": [
+    "supabase/migrations/0004_gallery_crm.sql",
+    "app/actions/gallery.ts",
+    "components/gallery-organizer.tsx",
+    "app/studio/events/[id]/page.tsx",
+    "app/actions/business.ts",
+    "app/studio/layout.tsx",
+    "app/studio/services/page.tsx",
+    "app/studio/orders/page.tsx",
+    "app/studio/expenses/page.tsx",
+    "app/studio/reports/page.tsx",
+    "app/studio/face-search-history/page.tsx",
+    "APPLY_CODE_UPDATES.md"
+  ],
+  "notes": [
+    "Apply the additive SQL migration after migrations 0001-0003.",
+    "Guest mobile experience remains pending walkthrough review.",
+    "No credentials or environment files included.",
+    "Not yet run through lint, typecheck, tests or production build."
+  ]
+}

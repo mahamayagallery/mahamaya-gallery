@@ -29,7 +29,7 @@ export function FaceSearch({ slug }: { slug: string }) {
     <div>
       <p className="eyebrow">AI PHOTOGRAPH FINDER</p>
       <h2><ScanFace size={21}/> Find photographs featuring you</h2>
-      <p className="muted small">Upload a clear selfie showing one person. Amazon Rekognition compares the largest detected face only with this event's private face collection. The gallery app does not save your selfie. Search is limited to 5 attempts per 10 minutes for each guest session.</p>
+      <p className="muted small">Upload a clear selfie showing one person. Amazon Rekognition compares the largest detected face only with this event&apos;s private face collection. The gallery app does not save your selfie. Search is limited to 5 attempts per 10 minutes for each guest session.</p>
     </div>
     <div className="face-form">
       <input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => setFile(event.target.files?.[0] ?? null)}/>
