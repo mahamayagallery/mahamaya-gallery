@@ -323,7 +323,7 @@ export async function createClientInvitationAction(formData: FormData) {
 
   const { data: event, error: eventError } = await supabase
     .from("events")
-    .select("id, title")
+    .select("id, title, slug")
     .eq("id", eventId)
     .eq("owner_id", user.id)
     .maybeSingle();
@@ -350,9 +350,7 @@ export async function createClientInvitationAction(formData: FormData) {
   const token = randomBytes(32).toString("hex");
   const tokenHash = createHash("sha256").update(token).digest("hex");
 
-  const expiresAt = new Date(
-    Date.now() + 7 * 24 * 60 * 60 * 1000
-  ).toISOString();
+
 
   const { data: invitation, error: invitationError } = await admin
     .from("client_invitations")
@@ -362,7 +360,7 @@ export async function createClientInvitationAction(formData: FormData) {
       event_id: eventId,
       invited_email: client.email.trim().toLowerCase(),
       token_hash: tokenHash,
-      expires_at: expiresAt,
+      expires_at: null,
       created_by: user.id,
     })
     .select("id")
@@ -391,7 +389,7 @@ export async function createClientInvitationAction(formData: FormData) {
   }
 
   const invitationUrl = new URL(
-    `/invite/${token}`,
+    `/g/${event.slug}`,
     origin.origin
   ).toString();
 
@@ -400,7 +398,6 @@ export async function createClientInvitationAction(formData: FormData) {
   return {
     ok: true,
     invitationUrl,
-    expiresAt,
   };
 }
 export async function createInvoiceAction(formData:FormData){const {supabase,user}=await requireOwner();const clientId=String(formData.get("client_id")||"");const invoiceNo=String(formData.get("invoice_no")||"").trim();const qty=Number(formData.get("quantity"));const price=Number(formData.get("unit_price"));const tax=Number(formData.get("tax")||0);if(!clientId||!invoiceNo||!Number.isFinite(qty)||qty<=0||!Number.isFinite(price)||price<0||!Number.isFinite(tax)||tax<0)throw new Error("Check invoice fields.");const amount=qty*price;const total=amount+tax;const {data:invoice,error}=await supabase.from("invoices").insert({owner_id:user.id,client_id:clientId,invoice_no:invoiceNo,issue_date:String(formData.get("issue_date")),due_date:String(formData.get("due_date")||"")||null,status:"sent",subtotal:amount,tax,total,currency:"INR",notes:String(formData.get("notes")||"")}).select("id").single();if(error)throw new Error(error.message);const {error:itemError}=await supabase.from("invoice_items").insert({invoice_id:invoice.id,description:String(formData.get("description")||"Photography services"),quantity:qty,unit_price:price,amount});if(itemError)throw new Error(itemError.message);revalidatePath("/studio/invoices");}

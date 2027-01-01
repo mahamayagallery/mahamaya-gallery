@@ -27,19 +27,6 @@ export default async function GuestPage({
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) {
-    const galleryPath =
-      pageNumber > 1
-        ? `/g/${slug}?page=${pageNumber}`
-        : `/g/${slug}`;
-
-    redirect(`/client/login?next=${encodeURIComponent(galleryPath)}`);
-  }
-
-  if (!user.email_confirmed_at) {
-    redirect("/client/login?error=verify-email");
-  }
-
   const admin = createAdminClient();
 
   const { data: event } = await admin
@@ -55,6 +42,71 @@ export default async function GuestPage({
     ? await admin.storage.from("event-media").createSignedUrl(event.cover_path, 3600)
     : { data: null };
 
+  const galleryPath = pageNumber > 1 ? `/g/${slug}?page=${pageNumber}` : `/g/${slug}`;
+
+  // Public landing page: event details only, never photographs.
+  if (!user) {
+    return (
+      <main className="guest-shell">
+        <header className="guest-top">
+          <Link className="brand guest-brand" href="/">
+            <Image
+              src="/media/mahamaya-studio-logo.webp"
+              alt="Mahamaya Studio"
+              width={32}
+              height={32}
+              priority
+              className="guest-logo"
+            />
+            <span className="guest-brand-name">MAHAMAYA<i>GALLERY</i></span>
+          </Link>
+          <Link className="text-link" href={`/client/login?next=${encodeURIComponent(galleryPath)}`}>
+            Client sign in
+          </Link>
+        </header>
+
+        {bannerData?.signedUrl && (
+          <div className="guest-event-banner">
+            <Image
+              src={bannerData.signedUrl}
+              alt={`${event.title} event banner`}
+              fill
+              priority
+              unoptimized
+              sizes="100vw"
+            />
+          </div>
+        )}
+
+        <section className="guest-title">
+          <p className="eyebrow">YOUR PRIVATE COLLECTION</p>
+          <h1>{event.title}</h1>
+          <p>{formatDate(event.event_date)} · {event.venue || "A celebration to remember"}</p>
+          {event.description && <p className="guest-description">{event.description}</p>}
+          <p className="muted small">
+            Sign in or create an account using the email address assigned to this event by the studio.
+          </p>
+          <div className="form-stack" style={{ maxWidth: "360px", margin: "24px auto" }}>
+            <Link className="button button-gold" href={`/client/login?next=${encodeURIComponent(galleryPath)}`}>
+              Sign in
+            </Link>
+            <Link className="button" href={`/client/register?next=${encodeURIComponent(galleryPath)}`}>
+              Create client account
+            </Link>
+          </div>
+        </section>
+
+        <footer className="guest-footer">
+          Every moment deserves to be remembered · Mahamaya Gallery
+        </footer>
+      </main>
+    );
+  }
+
+  if (!user.email_confirmed_at) {
+    redirect(`/client/login?error=verify-email&next=${encodeURIComponent(galleryPath)}`);
+  }
+
   const { data: clients, error: clientError } = await admin
     .from("clients")
     .select("id")
@@ -65,7 +117,29 @@ export default async function GuestPage({
     throw new Error("Unable to verify client account.");
   }
 
-  const clientIds = (clients ?? []).map((client) => client.id);
+  let clientIds = (clients ?? []).map((client) => client.id);
+
+  // Automatically link a verified account to its assigned event.
+  if (!clientIds.length) {
+    const { error: acceptanceError } = await supabase.rpc(
+      "accept_event_invitation_by_email",
+      { p_event_id: event.id }
+    );
+
+    if (!acceptanceError) {
+      const { data: refreshedClients, error: refreshedClientError } = await admin
+        .from("clients")
+        .select("id")
+        .eq("client_user_id", user.id)
+        .eq("owner_id", event.owner_id);
+
+      if (refreshedClientError) {
+        throw new Error("Unable to verify client account.");
+      }
+
+      clientIds = (refreshedClients ?? []).map((client) => client.id);
+    }
+  }
 
   if (!clientIds.length) notFound();
 

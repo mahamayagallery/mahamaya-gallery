@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useTransition } from "react";
@@ -25,14 +24,14 @@ export default function ClientInvitationForm({
 }) {
   const [clientId, setClientId] = useState("");
   const [eventId, setEventId] = useState("");
-  const [invitationUrl, setInvitationUrl] = useState("");
+  const [galleryUrl, setGalleryUrl] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [isPending, startTransition] = useTransition();
 
-  function generateInvitation() {
+  function generateGalleryLink() {
     setError("");
-    setInvitationUrl("");
+    setGalleryUrl("");
     setCopied(false);
 
     const formData = new FormData();
@@ -44,10 +43,10 @@ export default function ClientInvitationForm({
         const result = await createClientInvitationAction(formData);
 
         if (!result?.ok || !result.invitationUrl) {
-          throw new Error("Could not generate the invitation.");
+          throw new Error("Could not generate the gallery link.");
         }
 
-        setInvitationUrl(result.invitationUrl);
+        setGalleryUrl(result.invitationUrl);
       } catch (err) {
         setError(
           err instanceof Error
@@ -58,9 +57,9 @@ export default function ClientInvitationForm({
     });
   }
 
-  async function copyInvitation() {
+  async function copyGalleryLink() {
     try {
-      await navigator.clipboard.writeText(invitationUrl);
+      await navigator.clipboard.writeText(galleryUrl);
       setCopied(true);
     } catch {
       setError("Could not copy automatically. Please copy the link manually.");
@@ -111,32 +110,27 @@ export default function ClientInvitationForm({
         type="button"
         className="button button-gold"
         disabled={!clientId || !eventId || isPending}
-        onClick={generateInvitation}
+        onClick={generateGalleryLink}
       >
-        {isPending ? "Generating..." : "Generate invitation"}
+        {isPending ? "Generating..." : "Generate gallery link"}
       </button>
 
       {error && <p className="small">{error}</p>}
 
-      {invitationUrl && (
+      {galleryUrl && (
         <div className="panel">
-          <p className="eyebrow">INVITATION READY</p>
+          <p className="eyebrow">GALLERY LINK READY</p>
           <p className="small muted">
-            This private link expires in 7 days.
+            Share this event link with your client. They must use the email
+            address assigned to this event and verify it before access.
           </p>
-
-          <input
-            value={invitationUrl}
-            readOnly
-            aria-label="Client invitation link"
-          />
-
+          <input value={galleryUrl} readOnly aria-label="Client gallery link" />
           <button
             type="button"
             className="button button-gold"
-            onClick={copyInvitation}
+            onClick={copyGalleryLink}
           >
-            {copied ? "Copied!" : "Copy invitation link"}
+            {copied ? "Copied!" : "Copy gallery link"}
           </button>
         </div>
       )}

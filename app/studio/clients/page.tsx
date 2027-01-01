@@ -83,9 +83,9 @@ export default async function ClientsPage() {
 
       <section className="panel" style={{ marginTop: "24px" }}>
         <p className="eyebrow">PRIVATE CLIENT ACCESS</p>
-        <h2>Send an event invitation</h2>
+        <h2>Share a private gallery</h2>
         <p className="muted small">
-          Generate a private, single-event invitation for a saved client.
+          Generate the event gallery link for an assigned client. Their verified email address is required to access the gallery.
         </p>
 
         <ClientInvitationForm
