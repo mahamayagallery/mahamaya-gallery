@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import Image from "next/image";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 
@@ -111,6 +112,13 @@ export default async function MyLibraryPage() {
               <article className="panel" key={event.id}>
                 <p className="eyebrow">PRIVATE EVENT</p>
                 <h2>{event.title}</h2>
+                <Link
+                  href={`/my-library/${event.id}`}
+                  className="button button-gold"
+                  style={{ display: "inline-flex", marginTop: "16px" }}
+                >
+                  Open collection →
+                </Link>
                 {event.event_date && (
                   <p className="muted small">
                     {new Date(`${event.event_date}T00:00:00`).toLocaleDateString(

@@ -15,7 +15,6 @@ import { Footer } from './components/Footer';
 import { GallerySection } from './components/GallerySection';
 import { HeroSection } from './components/HeroSection';
 import { LightboxModal } from './components/LightboxModal';
-import { GuestEventsSection } from './components/GuestEventsSection';
 import { MarqueeRibbon } from './components/MarqueeRibbon';
 import { Navbar, StudioView } from './components/Navbar';
 import {
@@ -253,7 +252,6 @@ export default function App({ initialView = 'home' }: { initialView?: StudioView
               onOpenFilmsPage={() => navigateView('films')}
             />
 
-            <GuestEventsSection />
 
             <AiPlannerSection onApplyPlanToBooking={handleApplyAiBrief} />
 

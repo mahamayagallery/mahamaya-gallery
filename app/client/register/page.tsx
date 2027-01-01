@@ -5,34 +5,46 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { clientRegisterAction } from "@/app/client/actions";
 
 type Props = {
-  searchParams: Promise<{ token?: string }>;
+  searchParams: Promise<{ token?: string; next?: string }>;
 };
 
 export const dynamic = "force-dynamic";
 
 export default async function ClientRegisterPage({ searchParams }: Props) {
-  const { token = "" } = await searchParams;
+  const { token = "", next: requestedNext = "/my-library" } = await searchParams;
+  const next =
+    requestedNext === "/my-library" ||
+    /^\/g\/[a-z0-9-]+(?:\?page=[1-9][0-9]*)?$/.test(requestedNext)
+      ? requestedNext
+      : "/my-library";
+  const hasToken = token.length > 0;
 
-  if (!/^[a-f0-9]{64}$/i.test(token)) {
+  if (hasToken && !/^[a-f0-9]{64}$/i.test(token)) {
     redirect("/client/login");
   }
 
-  const tokenHash = createHash("sha256").update(token).digest("hex");
-  const admin = createAdminClient();
+  let invitedEmail = "";
 
-  const { data: invitation } = await admin
-    .from("client_invitations")
-    .select("invited_email,expires_at,accepted_at,revoked_at")
-    .eq("token_hash", tokenHash)
-    .maybeSingle();
+  if (hasToken) {
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const admin = createAdminClient();
 
-  if (
-    !invitation ||
-    invitation.accepted_at ||
-    invitation.revoked_at ||
-    new Date(invitation.expires_at).getTime() <= Date.now()
-  ) {
-    redirect("/client/login");
+    const { data: invitation } = await admin
+      .from("client_invitations")
+      .select("invited_email,expires_at,accepted_at,revoked_at")
+      .eq("token_hash", tokenHash)
+      .maybeSingle();
+
+    if (
+      !invitation ||
+      invitation.accepted_at ||
+      invitation.revoked_at ||
+      new Date(invitation.expires_at).getTime() <= Date.now()
+    ) {
+      redirect("/client/login");
+    }
+
+    invitedEmail = invitation.invited_email;
   }
 
   return (
@@ -41,19 +53,29 @@ export default async function ClientRegisterPage({ searchParams }: Props) {
         <p className="eyebrow">MAHAMAYA STUDIO</p>
         <h1>Create your account</h1>
 
-        <p className="muted small">Your invitation is reserved for:</p>
-        <p><strong>{invitation.invited_email}</strong></p>
+        {hasToken ? (
+          <>
+            <p className="muted small">Your invitation is reserved for:</p>
+            <p><strong>{invitedEmail}</strong></p>
+            <p className="muted small">This invitation grants access only to its specified event.</p>
+          </>
+        ) : (
+          <p className="muted small">
+            Create your account to access your private library. Event galleries appear only after you accept their invitations.
+          </p>
+        )}
 
         <form action={clientRegisterAction} className="form-stack">
-          <input type="hidden" name="token" value={token} />
+          <input type="hidden" name="token" value={hasToken ? token : ""} />\n          <input type="hidden" name="next" value={next} />
 
           <label>
             Email address
             <input
               name="email"
               type="email"
-              defaultValue={invitation.invited_email}
-              readOnly
+              defaultValue={invitedEmail}
+              readOnly={hasToken}
+              autoComplete="email"
               required
             />
           </label>
@@ -76,7 +98,7 @@ export default async function ClientRegisterPage({ searchParams }: Props) {
 
         <p className="small muted" style={{ marginTop: "20px" }}>
           Already registered?{" "}
-          <Link href={`/client/login?token=${encodeURIComponent(token)}`}>
+          <Link href={hasToken ? `/client/login?token=${encodeURIComponent(token)}` : `/client/login?next=${encodeURIComponent(next)}`}>
             Sign in
           </Link>
         </p>

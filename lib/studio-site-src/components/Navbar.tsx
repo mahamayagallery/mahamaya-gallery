@@ -13,11 +13,11 @@ interface NavbarProps {
   onBookClick: () => void;
 }
 
-const NAV_ITEMS: Array<{ label: string; view: StudioView; hash?: string }> = [
+const NAV_ITEMS: Array<{ label: string; view: StudioView; hash?: string; href?: string }> = [
   { label: 'Showcase', view: 'home', hash: '#showcase' },
   { label: 'Gallery', view: 'home', hash: '#gallery' },
   { label: 'Films', view: 'films' },
-  { label: 'Guest Galleries', view: 'home', hash: '#guest-galleries' },
+  { label: 'Library', view: 'home', hash: '#library', href: '/my-library' },
   { label: 'Shoot Planner', view: 'home', hash: '#planner' },
   { label: 'Services', view: 'home', hash: '#services' },
 ];
@@ -86,9 +86,9 @@ export function Navbar({
             return (
               <a
                 key={item.label}
-                href={item.view === 'films' ? '/films' : item.hash || '/'}
+                href={item.href || (item.view === 'films' ? '/films' : item.hash || '/')}
                 aria-current={isFilmsActive ? 'page' : undefined}
-                onClick={(e) => {
+                onClick={item.href ? undefined : (e) => {
                   e.preventDefault();
                   handleNavClick(item);
                 }}
@@ -146,8 +146,8 @@ export function Navbar({
                 return (
                   <a
                     key={item.label}
-                    href={item.view === 'films' ? '/films' : item.hash || '/'}
-                    onClick={(e) => {
+                    href={item.href || (item.view === 'films' ? '/films' : item.hash || '/')}
+                    onClick={item.href ? undefined : (e) => {
                       e.preventDefault();
                       handleNavClick(item);
                     }}

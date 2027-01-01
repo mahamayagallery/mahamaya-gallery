@@ -1,7 +1,5 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createAdminClient } from "@/lib/supabase/server";
-import { guestCookieName, verifyGuestToken } from "@/lib/guest-token";
+import { createAdminClient, createClient } from "@/lib/supabase/server";
 import { faceSearchConfigured, searchEventFaces } from "@/lib/face-recognition";
 
 export const runtime = "nodejs";
@@ -19,17 +17,57 @@ export async function POST(request: Request) {
     }
     if (file.size > 5 * 1024 * 1024) return NextResponse.json({ error: "Selfie must be 5 MB or smaller." }, { status: 413 });
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) return NextResponse.json({ error: "Use a JPEG, PNG or WebP selfie." }, { status: 415 });
-    const cookieStore = await cookies();
-    const session = verifyGuestToken(cookieStore.get(guestCookieName(slug))?.value, slug);
-    if (!session) return NextResponse.json({ error: "Unlock this event gallery first." }, { status: 401 });
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "Please sign in to access this event." }, { status: 401 });
+    }
+
+    if (!user.email_confirmed_at) {
+      return NextResponse.json({ error: "Please verify your email address." }, { status: 403 });
+    }
 
     const admin = createAdminClient();
-    const { data: event } = await admin.from("events").select("id,face_indexing_authorized").eq("slug", slug).eq("status", "published").maybeSingle();
+    const { data: event } = await admin
+      .from("events")
+      .select("id,owner_id,face_indexing_authorized")
+      .eq("slug", slug)
+      .eq("status", "published")
+      .maybeSingle();
+
     if (!event) return NextResponse.json({ error: "Event not found." }, { status: 404 });
+
+    const { data: clients, error: clientError } = await admin
+      .from("clients")
+      .select("id")
+      .eq("client_user_id", user.id)
+      .eq("owner_id", event.owner_id);
+
+    if (clientError) throw clientError;
+
+    const clientIds = (clients ?? []).map((client) => client.id);
+    if (!clientIds.length) {
+      return NextResponse.json({ error: "You do not have access to this event." }, { status: 403 });
+    }
+
+    const { data: access, error: accessError } = await admin
+      .from("client_event_access")
+      .select("event_id")
+      .in("client_id", clientIds)
+      .eq("event_id", event.id)
+      .eq("owner_id", event.owner_id)
+      .is("revoked_at", null)
+      .maybeSingle();
+
+    if (accessError) throw accessError;
+    if (!access) {
+      return NextResponse.json({ error: "You do not have access to this event." }, { status: 403 });
+    }
     if (!event.face_indexing_authorized) return NextResponse.json({ error: "Face search has not been enabled for this event." }, { status: 403 });
     const { data: withinLimit, error: rateLimitError } = await admin.rpc("consume_face_search_rate_limit", {
       p_event_id: event.id,
-      p_visitor_key: session.sid,
+      p_visitor_key: user.id,
       p_limit: 5,
       p_window_seconds: 600,
     });
@@ -43,7 +81,7 @@ export async function POST(request: Request) {
 
     const { error: consentError } = await admin.from("face_search_consents").insert({
       event_id: event.id,
-      visitor_key: session.sid,
+      visitor_key: user.id,
       consent_version: "2026-12-26",
       purpose: "single_event_search_with_aws_rekognition",
     });

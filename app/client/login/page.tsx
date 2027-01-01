@@ -4,6 +4,7 @@ import { clientLoginAction } from "@/app/client/actions";
 type Props = {
   searchParams: Promise<{
     token?: string;
+    next?: string;
     registered?: string;
     email?: string;
   }>;
@@ -13,6 +14,12 @@ export default async function ClientLoginPage({ searchParams }: Props) {
   const params = await searchParams;
   const token = params.token ?? "";
   const validToken = /^[a-f0-9]{64}$/i.test(token);
+  const requestedNext = params.next ?? "/my-library";
+  const safeNext =
+    requestedNext === "/my-library" ||
+    /^\/g\/[a-z0-9-]+(?:\?page=[1-9][0-9]*)?$/.test(requestedNext)
+      ? requestedNext
+      : "/my-library";
 
   return (
     <main className="studio-main">
@@ -29,14 +36,9 @@ export default async function ClientLoginPage({ searchParams }: Props) {
           </p>
         )}
 
-        {!validToken && (
-          <p className="small muted">
-            Open your private event invitation to access its gallery.
-          </p>
-        )}
-
         <form action={clientLoginAction} className="form-stack">
           <input type="hidden" name="token" value={validToken ? token : ""} />
+          <input type="hidden" name="next" value={safeNext} />
 
           <label>
             Email address
@@ -64,14 +66,14 @@ export default async function ClientLoginPage({ searchParams }: Props) {
           </button>
         </form>
 
-        {validToken && (
-          <p className="small muted" style={{ marginTop: "20px" }}>
-            New here?{" "}
-            <Link href={`/client/register?token=${encodeURIComponent(token)}`}>
-              Create your client account
-            </Link>
-          </p>
-        )}
+        <p className="small muted" style={{ marginTop: "20px" }}>
+          New here?{" "}
+          <Link href={validToken
+            ? `/client/register?token=${encodeURIComponent(token)}`
+            : `/client/register?next=${encodeURIComponent(safeNext)}`}>
+            Create your client account
+          </Link>
+        </p>
       </section>
     </main>
   );
