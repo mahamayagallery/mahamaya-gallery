@@ -63,40 +63,19 @@ export async function GET(_request: Request, { params }: Context) {
 
     const admin = createAdminClient();
 
-    const { data: clients, error: clientError } = await admin
-      .from("clients")
-      .select("id,owner_id")
-      .eq("client_user_id", user.id);
-
-    if (clientError) {
-      throw new Error("Unable to verify client account.");
-    }
-
-    const clientIds = (clients ?? []).map((client) => client.id);
-
-    if (clientIds.length === 0) {
-      return NextResponse.json(
-        { error: "You do not have access to this event." },
-        { status: 403 }
-      );
-    }
-
-    const { data: accessRows, error: accessError } = await admin
-      .from("client_event_access")
+    // Verify access using the gallery-link access record.
+    const { data: access, error: accessError } = await admin
+      .from("gallery_link_access")
       .select("event_id,owner_id")
-      .in("client_id", clientIds)
+      .eq("user_id", user.id)
       .eq("event_id", eventId)
-      .is("revoked_at", null);
+      .maybeSingle();
 
     if (accessError) {
-      throw new Error("Unable to verify event access.");
+      throw new Error("Unable to verify gallery access.");
     }
 
-    const allowedOwners = new Set(
-      (accessRows ?? []).map((row) => row.owner_id)
-    );
-
-    if (allowedOwners.size === 0) {
+    if (!access) {
       return NextResponse.json(
         { error: "You do not have access to this event." },
         { status: 403 }
@@ -107,14 +86,10 @@ export async function GET(_request: Request, { params }: Context) {
       .from("events")
       .select("id,owner_id,status")
       .eq("id", eventId)
+      .eq("owner_id", access.owner_id)
       .maybeSingle();
 
-    if (
-      eventError ||
-      !event ||
-      event.status !== "published" ||
-      !allowedOwners.has(event.owner_id)
-    ) {
+    if (eventError || !event || event.status !== "published") {
       return NextResponse.json(
         { error: "Event not available." },
         { status: 404 }

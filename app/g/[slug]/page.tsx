@@ -84,7 +84,7 @@ export default async function GuestPage({
           <p>{formatDate(event.event_date)} · {event.venue || "A celebration to remember"}</p>
           {event.description && <p className="guest-description">{event.description}</p>}
           <p className="muted small">
-            Sign in or create an account using the email address assigned to this event by the studio.
+            This private gallery link is your invitation. Sign in or create an account to access this collection.
           </p>
           <div className="form-stack" style={{ maxWidth: "360px", margin: "24px auto" }}>
             <Link className="button button-gold" href={`/client/login?next=${encodeURIComponent(galleryPath)}`}>
@@ -107,52 +107,25 @@ export default async function GuestPage({
     redirect(`/client/login?error=verify-email&next=${encodeURIComponent(galleryPath)}`);
   }
 
-  const { data: clients, error: clientError } = await admin
-    .from("clients")
-    .select("id")
-    .eq("client_user_id", user.id)
-    .eq("owner_id", event.owner_id);
-
-  if (clientError) {
-    throw new Error("Unable to verify client account.");
-  }
-
-  let clientIds = (clients ?? []).map((client) => client.id);
-
-  // Automatically link a verified account to its assigned event.
-  if (!clientIds.length) {
-    const { error: acceptanceError } = await supabase.rpc(
-      "accept_event_invitation_by_email",
-      { p_event_id: event.id }
+  // The gallery URL itself grants access to this published event.
+  // Record access for this verified account without requiring a CRM assignment.
+  const { error: accessGrantError } = await admin
+    .from("gallery_link_access")
+    .upsert(
+      {
+        user_id: user.id,
+        event_id: event.id,
+        owner_id: event.owner_id,
+      },
+      {
+        onConflict: "user_id,event_id",
+        ignoreDuplicates: true,
+      }
     );
 
-    if (!acceptanceError) {
-      const { data: refreshedClients, error: refreshedClientError } = await admin
-        .from("clients")
-        .select("id")
-        .eq("client_user_id", user.id)
-        .eq("owner_id", event.owner_id);
-
-      if (refreshedClientError) {
-        throw new Error("Unable to verify client account.");
-      }
-
-      clientIds = (refreshedClients ?? []).map((client) => client.id);
-    }
+  if (accessGrantError) {
+    throw new Error("Unable to record gallery access.");
   }
-
-  if (!clientIds.length) notFound();
-
-  const { data: access, error: accessError } = await admin
-    .from("client_event_access")
-    .select("event_id")
-    .in("client_id", clientIds)
-    .eq("event_id", event.id)
-    .eq("owner_id", event.owner_id)
-    .is("revoked_at", null)
-    .maybeSingle();
-
-  if (accessError || !access) notFound();
 
   const start = (pageNumber - 1) * pageSize;
 
@@ -185,7 +158,7 @@ export default async function GuestPage({
         !filename ||
         filename.includes("/") ||
         filename.includes("..") ||
-        !/^[a-zA-Z0-9_-]+\\.webp$/i.test(filename)
+        !/^[a-zA-Z0-9_-]+\.webp$/i.test(filename)
       ) {
         return null;
       }

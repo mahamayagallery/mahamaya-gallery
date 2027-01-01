@@ -85,6 +85,11 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
         </section>
 
         <aside className="panel event-side-panel">
+          <EventBannerManager
+            eventId={event.id}
+            ownerId={event.owner_id}
+            currentUrl={bannerData?.signedUrl ?? ""}
+          />
           <p className="eyebrow">EVENT SETTINGS</p>
           <span className={`status ${event.status}`}>{event.status}</span>
           <p className="muted small">Gallery link</p>

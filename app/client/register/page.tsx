@@ -66,7 +66,8 @@ export default async function ClientRegisterPage({ searchParams }: Props) {
         )}
 
         <form action={clientRegisterAction} className="form-stack">
-          <input type="hidden" name="token" value={hasToken ? token : ""} />\n          <input type="hidden" name="next" value={next} />
+          <input type="hidden" name="token" value={hasToken ? token : ""} />
+          <input type="hidden" name="next" value={next} />
 
           <label>
             Email address
@@ -92,7 +93,7 @@ export default async function ClientRegisterPage({ searchParams }: Props) {
           </label>
 
           <button className="button button-gold" type="submit">
-            Create account
+            Create account &amp; send OTP
           </button>
         </form>
 

@@ -27,12 +27,14 @@ export default function ClientInvitationForm({
   const [galleryUrl, setGalleryUrl] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [alreadyHasAccess, setAlreadyHasAccess] = useState(false);
   const [isPending, startTransition] = useTransition();
 
   function generateGalleryLink() {
     setError("");
     setGalleryUrl("");
     setCopied(false);
+    setAlreadyHasAccess(false);
 
     const formData = new FormData();
     formData.set("client_id", clientId);
@@ -47,6 +49,7 @@ export default function ClientInvitationForm({
         }
 
         setGalleryUrl(result.invitationUrl);
+        setAlreadyHasAccess(Boolean(result.alreadyHasAccess));
       } catch (err) {
         setError(
           err instanceof Error
@@ -112,7 +115,7 @@ export default function ClientInvitationForm({
         disabled={!clientId || !eventId || isPending}
         onClick={generateGalleryLink}
       >
-        {isPending ? "Generating..." : "Generate gallery link"}
+        {isPending ? "Preparing..." : "Get / re-share gallery link"}
       </button>
 
       {error && <p className="small">{error}</p>}
@@ -120,6 +123,9 @@ export default function ClientInvitationForm({
       {galleryUrl && (
         <div className="panel">
           <p className="eyebrow">GALLERY LINK READY</p>
+          {alreadyHasAccess && (
+            <p className="small muted">This client already has active access. You can safely copy and re-share the existing event gallery URL.</p>
+          )}
           <p className="small muted">
             Share this event link with your client. They must use the email
             address assigned to this event and verify it before access.

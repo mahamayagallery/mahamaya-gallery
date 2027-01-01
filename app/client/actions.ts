@@ -51,9 +51,8 @@ export async function clientRegisterAction(formData: FormData) {
     throw new Error("Password must contain at least 8 characters.");
   }
 
-  let invitePath = "";
   if (token) {
-    invitePath = getSafeInvitePath(token);
+    getSafeInvitePath(token);
     const tokenHash = createHash("sha256").update(token).digest("hex");
     const admin = createAdminClient();
 
@@ -78,31 +77,35 @@ export async function clientRegisterAction(formData: FormData) {
     }
   }
 
-  const origin = await getSiteOrigin();
-  const next = invitePath || requestedNext;
   const supabase = await createClient();
-
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
-    options: {
-      emailRedirectTo: new URL(
-        `/auth/callback?next=${encodeURIComponent(next)}`,
-        origin
-      ).toString(),
-    },
   });
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  // Supabase may return an obfuscated success for an existing email.
+  // If no new identity was created, direct the user to sign in.
+  if (!data.user?.identities?.length) {
+    const query = new URLSearchParams({
+      next: token ? getSafeInvitePath(token) : requestedNext,
+      email,
+      account: "exists",
+    });
+
+    redirect(`/client/login?${query.toString()}`);
+  }
 
   const query = new URLSearchParams({
-    registered: "1",
     email,
+    next: token ? getSafeInvitePath(token) : requestedNext,
     ...(token ? { token } : {}),
-    ...(!token && requestedNext !== "/my-library" ? { next: requestedNext } : {}),
   });
 
-  redirect(`/client/login?${query.toString()}`);
+  redirect(`/client/verify?${query.toString()}`);
 }
 
 export async function clientLoginAction(formData: FormData) {

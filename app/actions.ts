@@ -343,8 +343,21 @@ export async function createClientInvitationAction(formData: FormData) {
 
   if (accessError) throw accessError;
 
+  // Existing active access is valid: allow the owner to re-share the
+  // same gallery URL without creating or changing invitation records.
   if (existingAccess) {
-    throw new Error("This client already has access to this event.");
+    const invitationUrl = new URL(
+      `/g/${event.slug}`,
+      origin.origin
+    ).toString();
+
+    revalidatePath("/studio/clients");
+
+    return {
+      ok: true,
+      invitationUrl,
+      alreadyHasAccess: true,
+    };
   }
 
   const token = randomBytes(32).toString("hex");

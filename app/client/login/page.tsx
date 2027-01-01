@@ -7,6 +7,7 @@ type Props = {
     next?: string;
     registered?: string;
     email?: string;
+    account?: string;
   }>;
 };
 
@@ -34,6 +35,16 @@ export default async function ClientLoginPage({ searchParams }: Props) {
           <p className="small">
             Registration submitted. Check your email for the verification link.
           </p>
+        )}
+
+        {params.account === "exists" && (
+          <div className="panel" style={{ marginBottom: "20px" }}>
+            <strong>Account already exists</strong>
+            <p className="muted small">
+              An account with this email is already registered. Please sign in
+              using your existing password to continue to your gallery.
+            </p>
+          </div>
         )}
 
         <form action={clientLoginAction} className="form-stack">

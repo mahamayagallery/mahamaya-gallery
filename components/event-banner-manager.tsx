@@ -20,6 +20,7 @@ export function EventBannerManager({
   const [x, setX] = useState(50);
   const [y, setY] = useState(50);
   const [zoom, setZoom] = useState(1);
+  const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -156,11 +157,35 @@ export function EventBannerManager({
           <img
             src={preview}
             alt="Event banner preview"
-            style={localUrl ? {
-              objectFit: "cover",
-              objectPosition: `${x}% ${y}%`,
-              transform: `scale(${zoom})`,
-            } : undefined}
+            onLoad={(event) => {
+              if (localUrl) {
+                setImageSize({
+                  width: event.currentTarget.naturalWidth,
+                  height: event.currentTarget.naturalHeight,
+                });
+              }
+            }}
+            style={localUrl && imageSize.width && imageSize.height ? (() => {
+              const width = 1920;
+              const height = 1080;
+              const scale = Math.max(
+                width / imageSize.width,
+                height / imageSize.height
+              ) * zoom;
+              const drawWidth = imageSize.width * scale;
+              const drawHeight = imageSize.height * scale;
+              return {
+                position: "absolute" as const,
+                width: `${drawWidth / width * 100}%`,
+                height: `${drawHeight / height * 100}%`,
+                maxWidth: "none",
+                maxHeight: "none",
+                left: `${-((drawWidth - width) * x / 100) / width * 100}%`,
+                top: `${-((drawHeight - height) * y / 100) / height * 100}%`,
+                objectFit: "fill" as const,
+                display: "block",
+              };
+            })() : undefined}
           />
         </div>
       ) : (

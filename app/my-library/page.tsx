@@ -11,6 +11,8 @@ type EventRecord = {
   title: string;
   event_date: string | null;
   venue: string | null;
+  cover_path: string | null;
+  banner_url?: string | null;
 };
 
 export default async function MyLibraryPage() {
@@ -31,54 +33,57 @@ export default async function MyLibraryPage() {
 
   const admin = createAdminClient();
 
-  const { data: clients, error: clientError } = await admin
-    .from("clients")
-    .select("id,owner_id")
-    .eq("client_user_id", user.id);
+  // Show only galleries this account has opened through their private link.
+  const { data: accessRows, error: accessError } = await admin
+    .from("gallery_link_access")
+    .select("event_id,owner_id")
+    .eq("user_id", user.id);
 
-  if (clientError) {
-    throw new Error("Unable to load your client account.");
+  if (accessError) {
+    throw new Error("Unable to load your gallery access.");
   }
 
-  const clientIds = (clients ?? []).map((client) => client.id);
+  const allowedEventIds = [...new Set(
+    (accessRows ?? []).map((row) => row.event_id)
+  )];
 
   let events: EventRecord[] = [];
 
-  if (clientIds.length > 0) {
-    const { data: accessRows, error: accessError } = await admin
-      .from("client_event_access")
-      .select("client_id,event_id,owner_id")
-      .in("client_id", clientIds)
-      .is("revoked_at", null);
+  if (allowedEventIds.length > 0) {
+    const { data: eventRows, error: eventError } = await admin
+      .from("events")
+      .select("id,owner_id,title,event_date,venue,cover_path")
+      .in("id", allowedEventIds)
+      .eq("status", "published");
 
-    if (accessError) {
-      throw new Error("Unable to load your event access.");
+    if (eventError) {
+      throw new Error("Unable to load your event library.");
     }
 
-    const allowedEventIds = [...new Set(
-      (accessRows ?? []).map((row) => row.event_id)
-    )];
+    const allowedPairs = new Set(
+      (accessRows ?? []).map(
+        (row) => `${row.event_id}:${row.owner_id}`
+      )
+    );
 
-    if (allowedEventIds.length > 0) {
-      const { data: eventRows, error: eventError } = await admin
-        .from("events")
-        .select("id,owner_id,title,event_date,venue")
-        .in("id", allowedEventIds);
+    const permittedEvents = ((eventRows ?? []) as EventRecord[]).filter(
+      (event) => allowedPairs.has(`${event.id}:${event.owner_id}`)
+    );
 
-      if (eventError) {
-        throw new Error("Unable to load your event library.");
-      }
+    events = await Promise.all(
+      permittedEvents.map(async (event) => {
+        const { data } = event.cover_path
+          ? await admin.storage
+              .from("event-media")
+              .createSignedUrl(event.cover_path, 3600)
+          : { data: null };
 
-      const allowedPairs = new Set(
-        (accessRows ?? []).map(
-          (row) => `${row.event_id}:${row.owner_id}`
-        )
-      );
-
-      events = ((eventRows ?? []) as EventRecord[]).filter(
-        (event) => allowedPairs.has(`${event.id}:${event.owner_id}`)
-      );
-    }
+        return {
+          ...event,
+          banner_url: data?.signedUrl ?? null,
+        };
+      })
+    );
   }
 
   return (
@@ -96,29 +101,46 @@ export default async function MyLibraryPage() {
         </div>
         <h1>My private library</h1>
         <p className="muted small">
-          Your invited event galleries, gathered in one place.
+          Your event galleries, gathered in one place.
         </p>
 
         {events.length === 0 ? (
           <div style={{ padding: "32px 0" }}>
             <h2>No event galleries yet</h2>
             <p className="muted">
-              When an event invitation is accepted, its gallery will appear here.
+              Open a private event gallery link to add that collection to your library.
             </p>
           </div>
         ) : (
           <div className="client-event-grid">
             {events.map((event) => (
               <article className="panel" key={event.id}>
+                {event.banner_url && (
+                  <div
+                    style={{
+                      width: "100%",
+                      aspectRatio: "16 / 9",
+                      overflow: "hidden",
+                      borderRadius: "12px",
+                      marginBottom: "18px",
+                    }}
+                  >
+                    <Image
+                      src={event.banner_url}
+                      alt={`${event.title} event banner`}
+                      width={1200}
+                      height={675}
+                      unoptimized
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        objectFit: "cover",
+                      }}
+                    />
+                  </div>
+                )}
                 <p className="eyebrow">PRIVATE EVENT</p>
                 <h2>{event.title}</h2>
-                <Link
-                  href={`/my-library/${event.id}`}
-                  className="button button-gold"
-                  style={{ display: "inline-flex", marginTop: "16px" }}
-                >
-                  Open collection →
-                </Link>
                 <Link
                   href={`/my-library/${event.id}`}
                   className="button button-gold"
