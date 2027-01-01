@@ -119,6 +119,13 @@ export default async function MyLibraryPage() {
                 >
                   Open collection →
                 </Link>
+                <Link
+                  href={`/my-library/${event.id}`}
+                  className="button button-gold"
+                  style={{ display: "inline-flex", marginTop: "16px" }}
+                >
+                  Open collection →
+                </Link>
                 {event.event_date && (
                   <p className="muted small">
                     {new Date(`${event.event_date}T00:00:00`).toLocaleDateString(
