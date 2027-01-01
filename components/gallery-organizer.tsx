@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import {
-  assignPhotoFolderAction,
   createGalleryFolderAction,
   deleteGalleryFolderAction,
   renameGalleryFolderAction,
@@ -16,7 +15,6 @@ type Photo = {
   media_type: string;
   size_bytes: number | null;
   face_index_status: string | null;
-  folder_id: string | null;
   is_featured: boolean;
 };
 
@@ -104,7 +102,7 @@ export function GalleryOrganizer({
       {folders.length > 0 && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 18 }}>
           {folders.map((folder) => (
-            <div key={folder.id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 10px", border: "1px solid var(--line)", background: "#fff" }}>
+            <div key={folder.id} style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 10px", border: "1px solid var(--line)", background: "#171719", color: "#f4eee4" }}>
               <strong style={{ fontSize: 10 }}>{folder.name}</strong>
               <button className="text-link" type="button" disabled={Boolean(busy)} onClick={() => void renameFolder(folder)}>Rename</button>
               <button className="danger-link" type="button" disabled={Boolean(busy)} onClick={() => void removeFolder(folder)}>Delete</button>
@@ -125,24 +123,6 @@ export function GalleryOrganizer({
                   AI: {photo.face_index_status || "pending"}
                 </small>
               )}
-              <select
-                aria-label={`Folder for ${photo.file_name}`}
-                value={photo.folder_id || ""}
-                disabled={Boolean(busy)}
-                onChange={(event) =>
-                  void run(`move-${photo.id}`, () =>
-                    assignPhotoFolderAction({
-                      eventId,
-                      photoId: photo.id,
-                      folderId: event.target.value || null,
-                    }),
-                  )
-                }
-                style={{ maxWidth: 150, padding: 6, fontSize: 10 }}
-              >
-                <option value="">Unsorted</option>
-                {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
-              </select>
               {photo.media_type === "image" && (
                 <button
                   className="text-link"

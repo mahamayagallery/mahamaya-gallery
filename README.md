@@ -1,128 +1,101 @@
-# Mahamaya Gallery — private wedding photography platform
+# Mahamaya Studio + Gallery
 
-Mahamaya Gallery is a **single-owner** photography platform. One owner account manages events, clients, galleries, media, guest access, invoices and enquiries. Guests only access the specific event gallery shared with them. There is no photographer marketplace, multi-tenant onboarding or white-label SaaS layer.
+# Mahamaya Studio + Gallery — Integrated Next.js Application
 
-## Core product features
+This repository now uses the Mahamaya Studio AI Studio export as the **public website design and feature foundation**, while retaining the current Mahamaya Gallery Next.js/Supabase application as the deployment shell and private owner workspace.
 
-- Responsive public website and enquiry form.
-- Owner-only sign-in using Supabase Auth (email/password).
-- Owner dashboard for events, clients, enquiries, tasks and invoices.
-- Event management with draft/published/archived status and per-event guest passcodes.
-- Private photo/video/PDF storage with signed upload and download access.
-- Guest gallery protected by a passcode and signed, HTTP-only event access cookie.
-- Event QR code and share-link display, guest favourites and paginated galleries.
-- **Mandatory cloud face recognition** using Amazon Rekognition in AWS Mumbai (`ap-south-1`) by default.
-- Each event receives its own Rekognition face collection. Uploaded images are automatically queued for face indexing when cloud credentials are configured; guests can submit a selfie after unlocking the event and affirmatively consenting to each search.
-- SQS + Lambda background indexer, dead-letter queue and owner retry/status controls for bulk events.
-- Consent logging, event-scoped matching and owner controls to delete an event's provider-side face collection.
-- CRM clients and enquiries, internal tasks, invoices and optional Razorpay payment links/webhook.
-- Supabase SQL migrations with RLS and storage policies.
-- Local development, Docker web environment, GitHub Actions CI and Vercel deployment configuration.
+## Application structure
 
-## Cloud face-recognition architecture
+- `/` and `/films`: public Mahamaya Studio photography website, built from the uploaded React source and using its black, ivory and gold design system.
+- `/#guest-galleries`: public section listing only published private event galleries.
+- `/g/[slug]`: guest event gallery, passcode gated and served by the existing Gallery application.
+- `/login`: owner sign-in only. No public navigation item points to this route.
+- `/studio`: protected Gallery owner workspace (events, clients, enquiries, services, orders, invoices, expenses, reports, face-search history and settings).
+- `/studio/website`: protected Studio website content manager, preserving the existing photo, film, services, social links, logo, copy and enquiry tools.
+- `/forgot-password`, `/auth/callback`, `/update-password`: Supabase owner password recovery.
+- The secret keyboard entry is configurable in `/studio/settings`. It only navigates to `/login`; it is not an authentication mechanism.
 
-```text
-Owner uploads event photos
-        |
-        v
-Supabase private Storage + photo record
-        |
-        v
-Next.js server -> Amazon SQS queue
-        |
-        v
-AWS Lambda index worker -> Amazon Rekognition IndexFaces
-        |                           |
-        |                           v
-        |                  Event-specific collection
-        v
-Supabase photo status + provider FaceId/photo mapping
+## Important security changes
 
-Guest unlocks the same event gallery
-        |
-        v
-Selfie + explicit one-time consent
-        |
-        v
-Next.js server -> Rekognition SearchFacesByImage
-        |
-        v
-Only that event's collection -> photo IDs -> signed photo URLs
-```
+- The old Express server (`server.ts`) is intentionally **not** part of this Vercel application.
+- The old `STUDIO_ADMIN_PIN` / hard-coded PIN authentication has been retired.
+- The Studio website content and media are persisted in Supabase rather than local JSON files or a local `uploads/` directory.
+- The Studio content API uses owner-authenticated server routes. Gemini API keys and Supabase service-role keys are used server-side only.
+- The Studio site's public API returns only public website content. Studio enquiries are owner-only.
+- Public AI shoot-planner requests are rate-limited by a hashed visitor identifier using migration 0005.
+- Existing Gallery event-media storage, guest passcode checks, owner authentication, face-search APIs and cloud face-indexing architecture are retained.
 
-AWS Rekognition stores face templates in its managed collection. The application database stores provider FaceIds, photo mappings, confidence values and face-position metadata, not the facial templates themselves. A collection ID is derived from the event UUID so the provider collection is isolated per event. Deleting an event face index deletes the AWS collection and clears the local provider mappings/consent log; deleting an individual photo deletes its provider face IDs first.
+## Before running
 
-The app can process a small number of photos inline if no queue URL is configured (useful for development). **Deploy the SQS/Lambda worker for production and large events.** The worker reads original images from private Supabase Storage, converts them to JPEG under Rekognition's 5 MB byte-input limit, and indexes them. Guest selfies are converted the same way. AWS Rekognition Image accepts JPEG/PNG and documents a 5 MB raw-byte input limit; the application converts supported JPEG, PNG and WebP uploads to JPEG before calling the API.
+1. Install dependencies with `npm install`. This repository's package-lock must be regenerated after the dependency additions.
+2. Configure the environment variables listed below.
+3. Apply `supabase/migrations/0005_studio_website.sql` in Supabase SQL Editor after migrations 0001–0004.
+4. Add `https://YOUR-PRODUCTION-DOMAIN/auth/callback` and `https://YOUR-PRODUCTION-DOMAIN/update-password` to Supabase Auth's allowed redirect URLs.
+5. Run `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` before deployment.
 
-## Important privacy and cost requirements
+## Environment variables
 
-1. Before sending real event images or guest selfies, opt the AWS account/organization out of AI-service content use for service improvement. AWS says Rekognition inputs may otherwise be stored and used to improve AWS AI services. See [AWS AI services opt-out](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_ai-opt-out_all.html) and [Rekognition data privacy FAQ](https://aws.amazon.com/rekognition/faqs/).
-2. Provide appropriate notice and obtain the permissions/consents required for people whose faces appear in event photos before indexing. Guest consent for a selfie search is separate. Review applicable law and the exact business workflow with a qualified professional.
-3. Amazon Rekognition charges for image analysis calls (including `IndexFaces` and `SearchFacesByImage`) and monthly storage of face metadata. Each indexed photo can contain multiple detected faces, so face-vector storage depends on the people detected, not just photo count. Review [current Rekognition pricing](https://aws.amazon.com/rekognition/pricing/) and estimate with the [AWS Pricing Calculator](https://calculator.aws/).
-4. A face-search result is a possible visual match, not identity verification. It must not be used for access control, employment, law enforcement or another consequential decision.
+Required:
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` (server only)
+- `OWNER_EMAIL`
+- `GUEST_TOKEN_SECRET`
+- `NEXT_PUBLIC_SITE_URL` (must be the canonical HTTPS production URL in Vercel Production)
 
-## Current verification status
+For the Studio AI planner and editor:
+- `GEMINI_API_KEY` (server only)
+- `GEMINI_MODEL` (optional; defaults to `gemini-2.5-flash`)
 
-This is a source project and deployment scaffold, not a live hosted website. The cloud integration, schema, AWS queue/Lambda template, database-backed guest search limits and configuration files are included. No AWS account, credentials, SQS queue, Lambda deployment, Supabase project, custom domain, or third-party payment/email account is included or configured on your behalf.
+AWS Rekognition and SQS settings remain optional until cloud face indexing is configured and approved. Do not add secrets to the public GitHub repository.
 
-The previous local face worker and pgvector embedding design have been removed from the active application. The new cloud provider integration has not been live-tested against an AWS account in this environment. A full `npm install`, `next build`, AWS deployment, Supabase migration execution and end-to-end face search/security test still need to be run with your own service accounts. Treat the project as an implementation bundle requiring staging validation, not as production-certified software.
+## Important limitation
 
-## Requirements
+A successful compile does not prove every workflow end-to-end. After applying this integration, verify the public website, sign-in/password recovery, website content editor, guest gallery, upload and database persistence in a staging deployment before replacing the live production deployment.
 
-- Node.js 22 (the web app can run on Node.js 20.9+, but the included Lambda worker uses Node.js 22).
-- npm 10+.
-- Supabase project (Auth, PostgreSQL and private Storage).
-- AWS account with Amazon Rekognition enabled in `ap-south-1` and an IAM principal with the required permissions.
-- AWS SAM CLI and Docker to build/deploy the background worker.
-- GitHub and Vercel (optional deployment path).
+---
 
-## Quick start
+# Mahamaya Studio + Mahamaya Gallery
 
-1. Extract this ZIP and open the `mahamaya-gallery-full` directory.
-2. Copy `.env.example` to `.env.local` and fill Supabase settings, the owner email, `GUEST_TOKEN_SECRET`, AWS region and AWS credentials. Keep all secret keys server-side.
-3. In Supabase SQL Editor, run `supabase/migrations/0001_initial_schema.sql`, then `supabase/migrations/0002_cloud_face_recognition.sql` and `supabase/migrations/0003_face_search_rate_limit.sql` in order.
-4. In Supabase Auth, create the owner's email/password account, then add that user's UUID to `public.app_owner` using `supabase/OWNER_SETUP.md`.
-5. Complete AWS's AI services opt-out configuration before uploading real event photos.
-6. Install and run:
+A unified Next.js application using the uploaded Mahamaya Studio AI Studio website as its public design and experience, with the existing Mahamaya Gallery event and business workspace kept as a separate authenticated module.
 
-```bash
-npm install
-npm run dev
-```
+## Application areas
 
-7. Open `http://localhost:3000`, then sign in at `/login`.
-8. Upload a small test event image and confirm that its face-index status becomes `indexed` or `no_faces`. Unlock the guest gallery, submit a test selfie with consent, and verify only event-local matches are returned.
-
-## Cloud recognition architecture
-
-See `docs/ARCHITECTURE.md` for the upload-index-search-deletion data flow. Face recognition is a mandatory platform capability; event-level owner confirmation is a privacy/permissions gate, not an optional product module. Production-scale indexing uses AWS SQS + Lambda.
-
-## Production queue deployment
-
-See `docs/DEPLOYMENT.md` and `aws/face-index-worker/README.md`. Deploy the SAM stack in the same AWS region as Rekognition. Set the stack's `FaceIndexQueueUrl` output as `AWS_FACE_INDEX_QUEUE_URL` in the web app. The Lambda uses its execution role for Rekognition and receives Supabase URL/service-role credentials as protected stack parameters.
-
-## Domain
-
-The intended domain is `mahamayagallery.com`; this project does not purchase or claim that domain. Confirm availability and register it through a registrar account you control, then connect its DNS to the selected hosting provider.
+- `/` and `/films`: public Mahamaya Studio website based on the uploaded AI Studio React components and media.
+- `/gallery`: guest-facing entry page. Actual event access remains at `/g/[slug]` and requires the event's access details.
+- `/login`: private Supabase owner sign-in. No public navigation button points to this route.
+- `/studio`: private event/gallery/CRM workspace.
+- `/studio/website`: private editor for the original Studio site's photos, films, services, social links, logo, site copy and enquiries.
+- `/studio/settings`: studio identity, configurable keyboard entry shortcut and service settings.
 
 ## Security model
 
-- `/studio` pages and owner server actions call `requireOwner()`.
-- Database tables use Row Level Security and `public.is_owner()`.
-- Storage is private and upload paths are scoped to the authenticated owner UUID.
-- Guest access is limited to an event slug, passcode and signed event-scoped cookie.
-- Guest pages receive short-lived signed media URLs rather than service-role credentials.
-- The service-role key is used only in server-side route handlers/actions and the private index worker.
-- AWS credentials are server-side only. Use least-privilege IAM permissions and preferably IAM roles for workloads hosted on AWS.
-- `proxy.ts` refreshes Supabase cookies, but it is not the authorization boundary. Each protected page/action re-checks the user.
+- The previous Express server's hard-coded `STUDIO_ADMIN_PIN` fallback and `x-admin-pin` trust model have been removed.
+- Studio CMS API endpoints validate the Supabase owner session and `public.app_owner` membership on the server.
+- The hidden keyboard shortcut only opens `/login`; it never authenticates or grants admin rights.
+- Public site content is read from a server endpoint. Private enquiries and Gallery business records are not included in its public response.
+- Studio site images are stored in Supabase Storage (`studio-media`). Event photos remain in the separate private `event-media` bucket.
+- Gemini API calls run on the server. `GEMINI_API_KEY` must never be exposed to browser code.
+- `.env.local`, `.vercel` and other secrets are ignored by Git.
 
-## Known production tasks before public launch
+## Setup
 
-- Configure Supabase backups, email templates, custom SMTP and Auth rate limits.
-- Deploy AWS SQS/Lambda queue worker, verify dead-letter handling, and monitor indexing failures.
-- Configure AWS billing alerts and usage budgets for Rekognition.
-- Verify AWS AI-service content opt-out before processing real images.
-- Configure storage quotas and large-file strategy. Supabase upload limits depend on your plan; use resumable uploads or an object-storage adapter for very large video files.
-- Configure monitoring, error reporting and an edge/WAF rate limiter as a second layer over the built-in database-backed selfie-search limit.
-- Complete consent notice, retention/deletion workflow, and legal review for actual client/guest data.
-- Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` after installing dependencies and configure a staging test with AWS.
+1. Install dependencies with `npm install`.
+2. Configure the environment variables in Vercel and local development. Required: Supabase URL, publishable key, service role key, owner email, guest token secret. `GEMINI_API_KEY` is required for the AI planner, photo analysis and AI reply drafts.
+3. Apply Supabase migrations `0001` through `0004` if not already applied, then apply `0005_studio_website.sql`.
+4. In Supabase Auth, set the Site URL to the production Vercel URL and add the exact `/update-password` URL to Additional Redirect URLs.
+5. Create or retain the owner Auth user and ensure the matching UUID exists in `public.app_owner`.
+6. Deploy the Next.js app to Vercel. Do not deploy the previous Vite/Express `server.ts` app; that backend relied on local JSON files and local disk uploads, which are not durable on Vercel serverless infrastructure.
+
+## Verification
+
+Run:
+
+```bash
+npm run lint
+npm run typecheck
+npm test
+npm run build
+```
+
+The original AI Studio site features and Gallery features should be tested separately after deployment. The AWS Rekognition worker remains optional and disabled until the AWS infrastructure and consent/deletion process have been configured and tested.

@@ -35,3 +35,8 @@ This is an overlay patch for the existing `mahamayagallery/mahamaya-gallery` rep
 ## Verification
 
 The files are authored against the currently inspected repository structure. This environment could not run the Codespaces toolchain, so the code has not been compiled or tested here. Run all four project checks in the Codespace before deploying.
+
+
+## Baseline code fixes
+
+This v0.2 bundle also includes targeted fixes for the lint and TypeScript errors in the verification output you shared. It preserves individual photo deletion inside the new gallery organiser. See `BASELINE_FIXES.md` for the exact status and commands to rerun.

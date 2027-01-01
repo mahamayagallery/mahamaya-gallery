@@ -5,9 +5,9 @@ import { QRShare } from "@/components/qr-share";
 import { PhotoUploader } from "@/components/photo-uploader";
 import { EventActions } from "@/components/event-actions";
 import { FaceIndexButton } from "@/components/face-index-button";
+import { OriginalCleanupButton } from "@/components/original-cleanup-button";
 import { GalleryOrganizer } from "@/components/gallery-organizer";
 import {
-  resetEventPasscodeAction,
   setEventFaceIndexingAuthorizationAction,
   updateEventDetailsAction,
 } from "@/app/actions";
@@ -25,7 +25,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
   const [{ data: photos }, { data: folders }] = await Promise.all([
     supabase
       .from("photos")
-      .select("id,file_name,media_type,mime_type,size_bytes,object_path,created_at,face_index_status,face_index_error,folder_id,is_featured")
+      .select("id,file_name,media_type,mime_type,size_bytes,object_path,created_at,face_index_status,face_index_error,folder_id,is_featured,branded_object_path,client_download_enabled")
       .eq("event_id", id)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: true }),
@@ -58,7 +58,8 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
               <h2>Photographs & media <span className="count-pill">{photos?.length ?? 0}</span></h2>
             </div>
           </div>
-          <PhotoUploader eventId={event.id} ownerId={event.owner_id} />
+          <PhotoUploader eventId={event.id} ownerId={event.owner_id} folders={(folders ?? []).map((folder) => ({ id: folder.id, name: folder.name }))} />
+
           <GalleryOrganizer
             eventId={event.id}
             photos={(photos ?? []).map((photo) => ({
@@ -81,12 +82,11 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
         <aside className="panel event-side-panel">
           <p className="eyebrow">EVENT SETTINGS</p>
           <span className={`status ${event.status}`}>{event.status}</span>
-          <p className="muted small">Guest link</p>
+          <p className="muted small">Gallery link</p>
           <Link className="share-url" href={`/g/${event.slug}`} target="_blank">
             {base}/g/{event.slug} <ExternalLink size={13} />
           </Link>
           <QRShare value={`${base}/g/${event.slug}`} />
-          <p className="hint">Guests also need the passcode you created. The passcode is not displayed here or stored in readable form.</p>
 
           <details className="settings-details">
             <summary>Edit event details</summary>
@@ -97,15 +97,6 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
               <label>Venue<input name="venue" defaultValue={event.venue || ""} /></label>
               <label>Description<textarea name="description" defaultValue={event.description || ""} rows={3} /></label>
               <button className="button button-quiet">Save details</button>
-            </form>
-          </details>
-
-          <details className="settings-details">
-            <summary>Reset guest passcode</summary>
-            <form action={resetEventPasscodeAction} className="form-stack compact-form">
-              <input type="hidden" name="event_id" value={event.id} />
-              <label>New passcode<input name="guest_passcode" minLength={4} maxLength={32} required /></label>
-              <button className="button button-quiet">Update passcode</button>
             </form>
           </details>
 
@@ -130,6 +121,7 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
               Existing pending photos can be submitted below once enabled.
             </p>
             {event.face_indexing_authorized && <FaceIndexButton eventId={event.id} />}
+            <OriginalCleanupButton eventId={event.id} />
             <Link className="text-link" href="/studio/settings">Cloud service configuration <ExternalLink size={13} /></Link>
             <p style={{ marginTop: 12 }}>
               <Link className="text-link" href="/studio/face-search-history">View face-recognition consent history <ExternalLink size={13} /></Link>

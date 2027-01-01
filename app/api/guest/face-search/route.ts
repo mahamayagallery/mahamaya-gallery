@@ -59,13 +59,15 @@ export async function POST(request: Request) {
     const ids = [...scores.keys()];
     if (!ids.length) return NextResponse.json({ matches: [] }, { headers: { "Cache-Control": "no-store" } });
     const { data: photos, error: photoError } = await admin.from("photos")
-      .select("id,object_path,file_name")
+      .select("id,branded_object_path,file_name")
       .eq("event_id", event.id)
       .eq("media_type", "image")
       .in("id", ids);
     if (photoError) throw photoError;
     const output = await Promise.all((photos ?? []).map(async (photo) => {
-      const { data } = await admin.storage.from("event-media").createSignedUrl(photo.object_path, 900);
+      const { data } = photo.branded_object_path
+        ? await admin.storage.from("event-media").createSignedUrl(photo.branded_object_path, 900)
+        : { data: null };
       return { id: photo.id, url: data?.signedUrl ?? "", similarity: scores.get(photo.id) ?? 0 };
     }));
     return NextResponse.json({ matches: output.filter((match) => match.url).sort((a, b) => b.similarity - a.similarity) }, { headers: { "Cache-Control": "no-store" } });

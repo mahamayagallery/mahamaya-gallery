@@ -1,12 +1,31 @@
+
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { SecretAdminShortcut } from "@/components/secret-admin-shortcut";
 import "./globals.css";
+
 export const metadata: Metadata = {
-  title: "Mahamaya Gallery | Every Moment. Everyone. Found.",
-  description: "Private wedding photography galleries, beautifully delivered.",
-  applicationName: "Mahamaya Gallery",
+  title: "Mahamaya Studio | Wedding Photography & Cinematography",
+  description:
+    "Mahamaya Studio — wedding photography, cinematic films and private guest galleries in Puri, Odisha.",
+  applicationName: "Mahamaya Studio",
 };
-export const viewport: Viewport = { themeColor: "#2a2021", width: "device-width", initialScale: 1 };
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
-  return <html lang="en"><body>{children}</body></html>;
+
+export const viewport: Viewport = {
+  themeColor: "#070709",
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{ children: ReactNode }>) {
+  return (
+    <html lang="en">
+      <body>
+        <SecretAdminShortcut />
+        {children}
+      </body>
+    </html>
+  );
 }
