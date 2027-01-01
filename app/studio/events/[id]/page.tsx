@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink, ScanFace } from "lucide-react";
 import { QRShare } from "@/components/qr-share";
 import { PhotoUploader } from "@/components/photo-uploader";
+import { EventBannerManager } from "@/components/event-banner-manager";
 import { EventActions } from "@/components/event-actions";
 import { FaceIndexButton } from "@/components/face-index-button";
 import { OriginalCleanupButton } from "@/components/original-cleanup-button";
@@ -21,6 +22,10 @@ export default async function EventDetailPage({ params }: { params: Promise<{ id
 
   const { data: event } = await supabase.from("events").select("*").eq("id", id).maybeSingle();
   if (!event) notFound();
+
+  const { data: bannerData } = event.cover_path
+    ? await supabase.storage.from("event-media").createSignedUrl(event.cover_path, 3600)
+    : { data: null };
 
   const [{ data: photos }, { data: folders }] = await Promise.all([
     supabase
