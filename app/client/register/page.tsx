@@ -48,9 +48,9 @@ export default async function ClientRegisterPage({ searchParams }: Props) {
   }
 
   return (
-    <main className="studio-main">
-      <section className="panel" style={{ maxWidth: "460px", margin: "80px auto" }}>
-        <p className="eyebrow">MAHAMAYA STUDIO</p>
+    <main className="guest-shell guest-auth-shell">
+      <section className="panel guest-auth-panel">
+        <p className="eyebrow">MAHAMAYA GALLERY · PRIVATE ACCESS</p>
         <h1>Create your account</h1>
 
         {hasToken ? (
@@ -104,6 +104,9 @@ export default async function ClientRegisterPage({ searchParams }: Props) {
           </Link>
         </p>
       </section>
+      <footer className="guest-footer">
+        Every moment deserves to be remembered · Mahamaya Gallery
+      </footer>
     </main>
   );
 }

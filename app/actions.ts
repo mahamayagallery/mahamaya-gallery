@@ -21,10 +21,10 @@ export async function logoutAction(){const supabase=await createClient();await s
 export async function createEventAction(formData:FormData){
  const {supabase,user}=await requireOwner();
  const parsed=eventSchema.safeParse({
-  title:formData.get("title"),
-  description:formData.get("description"),
-  event_date:formData.get("event_date"),
-  venue:formData.get("venue")
+  title:String(formData.get("title") ?? ""),
+  description:String(formData.get("description") ?? ""),
+  event_date:String(formData.get("event_date") ?? ""),
+  venue:String(formData.get("venue") ?? "")
  });
  if(!parsed.success)throw new Error(parsed.error.issues[0]?.message||"Invalid event details.");
  const value=parsed.data;
@@ -40,6 +40,34 @@ export async function createEventAction(formData:FormData){
   status:"draft"
  }).select("id").single();
  if(error)throw new Error(error.message);
+
+ const banner = formData.get("banner");
+ if (banner instanceof File && banner.size > 0) {
+  if (!["image/jpeg","image/png","image/webp"].includes(banner.type)) {
+   await supabase.from("events").delete().eq("id",data.id);
+   throw new Error("Banner must be JPG, PNG or WebP.");
+  }
+  if (banner.size > 10 * 1024 * 1024) {
+   await supabase.from("events").delete().eq("id",data.id);
+   throw new Error("Banner must be 10 MB or smaller.");
+  }
+  const ext = banner.type === "image/png" ? "png" : banner.type === "image/webp" ? "webp" : "jpg";
+  const path = `${user.id}/${data.id}/banner/${crypto.randomUUID()}.${ext}`;
+  const { error: uploadError } = await supabase.storage.from("event-media").upload(path,banner,{
+   contentType:banner.type,
+   upsert:false
+  });
+  if (uploadError) {
+   await supabase.from("events").delete().eq("id",data.id);
+   throw new Error(`Banner upload failed: ${uploadError.message}`);
+  }
+  const { error: updateError } = await supabase.from("events").update({cover_path:path}).eq("id",data.id).eq("owner_id",user.id);
+  if (updateError) {
+   await supabase.storage.from("event-media").remove([path]);
+   await supabase.from("events").delete().eq("id",data.id);
+   throw new Error(`Could not save event banner: ${updateError.message}`);
+  }
+ }
  redirect(`/studio/events/${data.id}`);
 }
 export async function savePhotoMetadataAction(input:{eventId:string;objectPath:string;fileName:string;mimeType:string;sizeBytes:number;folderId?:string|null}) {

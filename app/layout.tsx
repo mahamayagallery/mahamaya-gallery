@@ -9,6 +9,11 @@ export const metadata: Metadata = {
   description:
     "Mahamaya Studio — wedding photography, cinematic films and private guest galleries in Puri, Odisha.",
   applicationName: "Mahamaya Studio",
+  icons: {
+    icon: "/media/mahamaya-studio-logo.webp",
+    shortcut: "/media/mahamaya-studio-logo.webp",
+    apple: "/media/mahamaya-studio-logo.webp",
+  },
 };
 
 export const viewport: Viewport = {

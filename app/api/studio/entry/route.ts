@@ -1,20 +1,43 @@
 import { NextResponse } from "next/server";
-import { createAdminClient } from "@/lib/supabase/server";
+import { requireOwner } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const admin = createAdminClient();
-    const { data } = await admin.from("site_settings")
-      .select("secret_entry_enabled,secret_entry_mode,secret_entry_value")
-      .limit(1).maybeSingle();
-    return NextResponse.json({
-      enabled: data?.secret_entry_enabled ?? true,
-      mode: data?.secret_entry_mode ?? "shortcut",
-      value: data?.secret_entry_value ?? "Ctrl+Shift+M",
-    }, { headers: { "Cache-Control": "no-store" } });
+    const { supabase, user } = await requireOwner();
+    const { searchParams } = new URL(request.url);
+    const eventId = searchParams.get("eventId");
+
+    if (!eventId) {
+      return NextResponse.json({ error: "Event ID is required." }, { status: 400 });
+    }
+
+    const { data: event, error: eventError } = await supabase
+      .from("events")
+      .select("id")
+      .eq("id", eventId)
+      .eq("owner_id", user.id)
+      .maybeSingle();
+
+    if (eventError || !event) {
+      return NextResponse.json({ error: "Event not found." }, { status: 404 });
+    }
+
+    const { data: folders, error } = await supabase
+      .from("gallery_folders")
+      .select("id,name,sort_order")
+      .eq("event_id", eventId)
+      .eq("owner_id", user.id)
+      .order("sort_order", { ascending: true });
+
+    if (error) throw error;
+
+    return NextResponse.json(
+      { folders: folders ?? [] },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch {
-    return NextResponse.json({ enabled: true, mode: "shortcut", value: "Ctrl+Shift+M" }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ error: "Unable to load folders." }, { status: 401 });
   }
 }

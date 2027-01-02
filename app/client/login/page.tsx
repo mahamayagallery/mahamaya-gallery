@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { clientLoginAction } from "@/app/client/actions";
 
 type Props = {
@@ -8,6 +9,7 @@ type Props = {
     registered?: string;
     email?: string;
     account?: string;
+    error?: string;
   }>;
 };
 
@@ -15,77 +17,67 @@ export default async function ClientLoginPage({ searchParams }: Props) {
   const params = await searchParams;
   const token = params.token ?? "";
   const validToken = /^[a-f0-9]{64}$/i.test(token);
-  const requestedNext = params.next ?? "/my-library";
-  const safeNext =
-    requestedNext === "/my-library" ||
-    /^\/g\/[a-z0-9-]+(?:\?page=[1-9][0-9]*)?$/.test(requestedNext)
-      ? requestedNext
-      : "/my-library";
+  const requested = params.next ?? "/my-library";
+  const safePath = /^\/my-library(?:\/[0-9a-f-]{36})?(?:\?[^\s]*)?$/.test(requested)
+    || /^\/g\/[a-z0-9-]+(?:\?[^\s]*)?$/.test(requested);
+  const next = safePath ? requested : "/my-library";
 
   return (
-    <main className="studio-main">
-      <section className="panel" style={{ maxWidth: "460px", margin: "80px auto" }}>
-        <p className="eyebrow">MAHAMAYA STUDIO</p>
-        <h1>Client sign in</h1>
-        <p className="muted small">
-          Sign in to access your private event galleries.
-        </p>
+    <main className="auth-screen">
+      <Link className="brand auth-brand" href="/">
+        <Image
+          src="/media/mahamaya-studio-logo.webp"
+          alt="Mahamaya Studio"
+          width={54}
+          height={54}
+          priority
+        />
+        <span>MAHAMAYA <i>GALLERY</i></span>
+      </Link>
+
+      <section className="auth-card">
+        <p className="eyebrow">PRIVATE GALLERY ACCESS</p>
+        <h1>Welcome <em>back.</em></h1>
+        <p className="muted">Sign in to revisit your private collections and cherished moments.</p>
 
         {params.registered === "1" && (
-          <p className="small">
-            Registration submitted. Check your email for the verification link.
-          </p>
+          <p className="success-box">Registration submitted. Check your email for the verification link.</p>
         )}
-
+        {params.error === "expired" && (
+          <p className="alert">That recovery link has expired. Please request another.</p>
+        )}
+        {params.error === "verify-email" && (
+          <p className="alert">Please verify your email address before accessing your gallery.</p>
+        )}
         {params.account === "exists" && (
-          <div className="panel" style={{ marginBottom: "20px" }}>
+          <div className="panel">
             <strong>Account already exists</strong>
-            <p className="muted small">
-              An account with this email is already registered. Please sign in
-              using your existing password to continue to your gallery.
-            </p>
+            <p className="muted small">Please sign in using your existing password.</p>
           </div>
         )}
 
         <form action={clientLoginAction} className="form-stack">
           <input type="hidden" name="token" value={validToken ? token : ""} />
-          <input type="hidden" name="next" value={safeNext} />
-
+          <input type="hidden" name="next" value={next} />
           <label>
             Email address
-            <input
-              name="email"
-              type="email"
-              defaultValue={params.email ?? ""}
-              autoComplete="email"
-              required
-            />
+            <input name="email" type="email" defaultValue={params.email ?? ""} autoComplete="email" required />
           </label>
-
           <label>
             Password
-            <input
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
+            <input name="password" type="password" autoComplete="current-password" required />
           </label>
-
-          <button className="button button-gold" type="submit">
-            Sign in
-          </button>
+          <button className="button button-gold" type="submit">Sign in</button>
         </form>
 
-        <p className="small muted" style={{ marginTop: "20px" }}>
-          New here?{" "}
-          <Link href={validToken
-            ? `/client/register?token=${encodeURIComponent(token)}`
-            : `/client/register?next=${encodeURIComponent(safeNext)}`}>
-            Create your client account
-          </Link>
+        <p className="small auth-secondary-link">
+          <Link href={`/client/forgot-password?next=${encodeURIComponent(next)}`}>Forgot password?</Link>
+        </p>
+        <p className="small muted auth-secondary-link">
+          New here? <Link href={validToken ? `/client/register?token=${encodeURIComponent(token)}` : `/client/register?next=${encodeURIComponent(next)}`}>Create your client account</Link>
         </p>
       </section>
+      <footer className="guest-footer">Every moment deserves to be remembered · Mahamaya Gallery</footer>
     </main>
   );
 }

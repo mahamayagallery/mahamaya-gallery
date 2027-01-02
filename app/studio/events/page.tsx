@@ -1,8 +1,8 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Plus } from "lucide-react";
 import { requireOwner } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
+import { CreateEventModal } from "@/components/create-event-modal";
 
 export default async function EventsPage() {
   const { supabase } = await requireOwner();
@@ -26,7 +26,7 @@ export default async function EventsPage() {
           <h1>Your events</h1>
           <p className="muted small">Every celebration, organised in one place.</p>
         </div>
-        <Link className="button button-gold" href="/studio/events/new"><Plus size={16}/> Create event</Link>
+        <CreateEventModal />
       </header>
       <section className="panel">
         <div className="panel-heading">
@@ -50,7 +50,7 @@ export default async function EventsPage() {
         ) : (
           <div className="empty-state">
             <p>Your first event will appear here.</p>
-            <Link className="button button-gold" href="/studio/events/new">Create your first event</Link>
+            <CreateEventModal />
           </div>
         )}
       </section>

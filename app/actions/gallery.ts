@@ -19,17 +19,17 @@ export async function createGalleryFolderAction(input: { eventId: string; name: 
     const name = input.name.trim();
     if (name.length < 1 || name.length > 60) throw new Error("Folder name must be 1–60 characters.");
     await confirmEventOwner(input.eventId, supabase);
-    const { error } = await supabase.from("gallery_folders").insert({
+    const { data: folder, error } = await supabase.from("gallery_folders").insert({
       owner_id: user.id,
       event_id: input.eventId,
       name,
-    });
+    }).select("id").single();
     if (error) {
       if (error.code === "23505") throw new Error("A folder with this name already exists in this event.");
       throw new Error(error.message);
     }
     revalidatePath(`/studio/events/${input.eventId}`);
-    return { ok: true };
+    return { ok: true, folderId: folder.id };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Could not create folder." };
   }
@@ -114,5 +114,76 @@ export async function setPhotoFeaturedAction(input: { eventId: string; photoId: 
     return { ok: true };
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : "Could not update highlight." };
+  }
+}
+
+
+export async function bulkUpdateGalleryPhotosAction(input: {
+  eventId: string;
+  photoIds: string[];
+  folderId?: string | null;
+  featured?: boolean;
+}) {
+  try {
+    const { supabase, user } = await requireOwner();
+    await confirmEventOwner(input.eventId, supabase);
+
+    const ids = [...new Set(input.photoIds)];
+    if (!ids.length || ids.length > 200 || ids.some((id) => !validId(id))) {
+      throw new Error("Select between 1 and 200 valid media items.");
+    }
+
+    const { data: rows, error: rowsError } = await supabase
+      .from("photos")
+      .select("id")
+      .eq("event_id", input.eventId)
+      .eq("owner_id", user.id)
+      .in("id", ids);
+
+    if (rowsError) throw rowsError;
+    if (!rows || rows.length !== ids.length) {
+      throw new Error("Some selected media are unavailable or access was denied.");
+    }
+
+    const updates: Record<string, unknown> = {};
+
+    if (Object.prototype.hasOwnProperty.call(input, "folderId")) {
+      if (input.folderId) {
+        if (!validId(input.folderId)) throw new Error("Invalid destination folder.");
+        const { data: folder } = await supabase
+          .from("gallery_folders")
+          .select("id")
+          .eq("id", input.folderId)
+          .eq("event_id", input.eventId)
+          .eq("owner_id", user.id)
+          .maybeSingle();
+
+        if (!folder) throw new Error("Destination folder does not belong to this event.");
+      }
+      updates.folder_id = input.folderId ?? null;
+    }
+
+    if (typeof input.featured === "boolean") {
+      updates.is_featured = input.featured;
+    }
+
+    if (!Object.keys(updates).length) throw new Error("No bulk action was selected.");
+
+    const { error } = await supabase
+      .from("photos")
+      .update(updates)
+      .eq("event_id", input.eventId)
+      .eq("owner_id", user.id)
+      .in("id", ids);
+
+    if (error) throw error;
+
+    revalidatePath(`/studio/events/${input.eventId}`);
+    return { ok: true, count: ids.length };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Bulk update failed.",
+    };
   }
 }

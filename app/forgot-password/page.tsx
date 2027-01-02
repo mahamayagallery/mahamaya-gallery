@@ -4,9 +4,9 @@ export default async function ForgotPasswordPage({ searchParams }: { searchParam
   const params = await searchParams;
   return (
     <main className="auth-screen">
-      <Link className="auth-brand" href="/" aria-label="Mahamaya Studio home">
-        <span className="auth-brand-mark">M</span>
-        <span className="auth-brand-name">MAHAMAYA <i>STUDIO</i></span>
+      <Link className="brand auth-brand" href="/" aria-label="Mahamaya Studio home">
+        <img src="/media/mahamaya-studio-logo.webp" alt="Mahamaya Studio logo" />
+        <span>MAHAMAYA <i>STUDIO</i></span>
       </Link>
       <section className="auth-card">
         <p className="eyebrow">ACCOUNT RECOVERY</p>
